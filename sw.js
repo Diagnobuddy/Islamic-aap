@@ -1,19 +1,21 @@
 // ============ SERVICE WORKER for Faizan e Sunnat PWA ============
 
-const CACHE_NAME = 'faizan-sunnat-v9';
+const CACHE_NAME = 'faizan-sunnat-v10';
 const URLS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './js/ui.js',
+  './js/scene.js',
   './js/app.js',
   './js/prayer-times.js',
   './js/quran.js',
-  './js/hadith.js',
   './js/masjid.js',
   './js/tasbeeh.js',
   './js/qaza.js',
   './js/adhan.min.js',
+  './data/hadith/daily.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

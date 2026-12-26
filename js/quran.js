@@ -1,4 +1,4 @@
-﻿// ============ QURAN MODULE ============
+// ============ QURAN MODULE ============
 
 let quranData = {
   arabic: null,
@@ -95,24 +95,17 @@ async function renderQuran() {
     return;
   }
 
-  const surahOptions = SURAH_NAMES.map((name, i) => 
-    `<option value="${i+1}">${i+1}. ${name}</option>`
-  ).join('');
+  const surahOptions = SURAH_NAMES.map((name, i) =>
+    `<option value="${i + 1}">${i + 1}. ${name}</option>`).join('');
+  const langs = [['hindi', 'हिंदी'], ['english', 'English'], ['urdu', 'اردو']].map(l =>
+    `<button class="maslak-btn ${currentTranslation === l[0] ? 'active' : ''}" onclick="setTranslation('${l[0]}')">${l[1]}</button>`).join('');
 
   document.getElementById('quran').innerHTML = `
     <div class="card">
-      <h3 class="card-title"><span>📖</span> Quran</h3>
-      <select id="surah-select" onchange="changeSurah(this.value)" style="width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:1rem;">
-        ${surahOptions}
-      </select>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-        <button class="maslak-btn ${currentTranslation==='hindi'?'active':''}" onclick="setTranslation('hindi')">हिंदी</button>
-        <button class="maslak-btn ${currentTranslation==='english'?'active':''}" onclick="setTranslation('english')">English</button>
-        <button class="maslak-btn ${currentTranslation==='urdu'?'active':''}" onclick="setTranslation('urdu')">اردو</button>
-      </div>
+      <select id="surah-select" class="select" aria-label="Surah" onchange="changeSurah(this.value)">${surahOptions}</select>
+      <div class="chips">${langs}</div>
     </div>
-    <div id="ayahs-container"></div>
-  `;
+    <div id="ayahs-container"></div>`;
 
   document.getElementById('surah-select').value = currentSurah;
   displaySurah(currentSurah);
@@ -137,37 +130,17 @@ function displaySurah(num) {
     return;
   }
 
-  const surahName = SURAH_NAMES[num-1];
-  const bismillah = num !== 9 && num !== 1 ? `
-    <div style="text-align:center;padding:16px;font-family:'Amiri',serif;font-size:1.5rem;color:var(--primary);margin-bottom:12px;">
-      بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-    </div>
-  ` : '';
-
+  const bismillah = num !== 9 && num !== 1 ? '<div class="bismillah" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : '';
   container.innerHTML = `
+    <div class="surah-head"><h2>${SURAH_NAMES[num - 1]}</h2><p>Surah ${num}, ${ayahs.length} ayahs</p>${bismillah}</div>
     <div class="card">
-      <div style="text-align:center;margin-bottom:16px;">
-        <div style="font-size:1.2rem;font-weight:600;color:var(--primary);">Surah ${num}: ${surahName}</div>
-        <div style="font-size:0.8rem;color:var(--text-muted);">${ayahs.length} ayahs</div>
-      </div>
-      ${bismillah}
       ${ayahs.map(a => `
-        <div style="padding:14px 0;border-bottom:1px solid var(--border);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="background:var(--primary);color:white;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:600;">${a.verse}</span>
-          </div>
-          <div style="font-family:'Amiri',serif;font-size:1.3rem;text-align:right;direction:rtl;line-height:2;margin-bottom:10px;color:var(--text);">
-            ${a.arabic}
-          </div>
-          <div style="font-size:0.95rem;color:var(--text);line-height:1.7;direction:${currentTranslation==='urdu'?'rtl':'ltr'};">
-            ${a[currentTranslation] || ''}
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  `;
+        <div class="ayah">
+          <div class="ayah-ar" lang="ar">${a.arabic} <span class="ayah-no">${a.verse}</span></div>
+          <div class="ayah-tr ${currentTranslation}">${a[currentTranslation] || ''}</div>
+        </div>`).join('')}
+    </div>`;
 }
 
-function initQuran() {
-  renderQuran();
-}
+// The Quran files are large, so they load when the tab is first opened
+function initQuran() {}

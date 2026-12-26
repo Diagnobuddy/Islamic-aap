@@ -1,10 +1,11 @@
-﻿// ============ APP INITIALIZATION ============
+// ============ APP INITIALIZATION ============
 
 // --- Tab Navigation ---
 function showTab(tabName) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   
+  window.scrollTo(0, 0);
   const tab = document.getElementById(tabName);
   if (tab) tab.classList.add('active');
   
@@ -24,15 +25,18 @@ function toggleDarkMode() {
   document.body.classList.toggle('dark-mode');
   const isDark = document.body.classList.contains('dark-mode');
   localStorage.setItem('darkMode', isDark);
-  document.getElementById('dark-icon').textContent = isDark ? '☀️' : '🌙';
+  setDarkIcon(isDark);
+}
+
+function setDarkIcon(isDark) {
+  document.getElementById('dark-toggle').innerHTML = icon(isDark ? 'dhuhr' : 'moon', 22);
 }
 
 function loadDarkMode() {
   if (localStorage.getItem('darkMode') === 'true') {
     document.body.classList.add('dark-mode');
-    const icon = document.getElementById('dark-icon');
-    if (icon) icon.textContent = '☀️';
   }
+  setDarkIcon(document.body.classList.contains('dark-mode'));
 }
 
 // --- Get User IP (With Fallback) ---
@@ -204,115 +208,70 @@ function renderHijriCalendar() {
       <div class="hijri-day-eng">${d}</div>
     `;
     
-    cell.onclick = () => {
-      alert(`${d} ${engMonths[month]} ${year}\n\n${hijriNum} ${hijri ? HIJRI_MONTHS[hijri.month-1] : ''} ${hijri ? hijri.year : ''} AH`);
-    };
     
     grid.appendChild(cell);
   }
 }
 
-// ============ DAILY HADITH ============
+// ============ DAILY HADITH (small card on the Namaz tab) ============
+// data/hadith/daily.json holds one hadith per day, taken in order from Sahih Bukhari
 let dailyHadith = null;
-let hadithEnglish = null;
-let hadithUrdu = null;
+let hadithOpen = false;
 
 async function loadDailyHadith() {
-  const el = document.getElementById('hadith-top-text');
-  if (el) el.textContent = 'Loading hadith...';
-  
   try {
-    if (!hadithEnglish) {
-      const data = await fetch('data/hadith/bukhari.json').then(r => r.json());
-      hadithEnglish = data.hadiths || data;
-    }
-    if (!hadithUrdu) {
-      try {
-        const data = await fetch('data/hadith/bukhari-urdu.json').then(r => r.json());
-        hadithUrdu = data.hadiths || data;
-      } catch (e) {}
-    }
-    
+    const list = await fetch('data/hadith/daily.json').then(r => r.json());
     const today = new Date();
     const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
-    const index = dayOfYear % hadithEnglish.length;
-    
-    dailyHadith = hadithEnglish[index];
-    window.dailyHadithUrdu = (hadithUrdu && hadithUrdu[index]) ? hadithUrdu[index] : null;
-    
+    dailyHadith = list[dayOfYear % list.length];
     displayDailyHadith();
   } catch (e) {
     console.error('Daily hadith error:', e);
-    if (el) el.textContent = 'Assalamu Alaikum';
   }
 }
 
 function displayDailyHadith() {
-  const el = document.getElementById('hadith-top-text');
-  if (!el || !dailyHadith) return;
-  
-  const hEng = dailyHadith;
-  const hUrd = window.dailyHadithUrdu;
-  
-  let english = (hEng.text || hEng.english || '').replace(/\s+/g, ' ').trim();
-  let urdu = hUrd ? (hUrd.text || hUrd.urdu || '').replace(/\s+/g, ' ').trim() : '';
-  
-  const hadithNum = hEng.hadithnumber || hEng.id || '?';
-  
-  let html = '';
-  if (urdu) {
-    html += `<div style="font-family:'Noto Nastaliq Urdu','Amiri',serif;font-size:0.92rem;line-height:2;color:#0B3D2E;direction:rtl;text-align:right;margin-bottom:8px;font-weight:500;">${urdu}</div>`;
-  }
-  if (english) {
-    html += `<div style="font-size:0.78rem;line-height:1.5;color:#0B3D2E;margin-bottom:6px;">${english}</div>`;
-  }
-  html += `<div style="font-size:0.72rem;color:#5C4A15;opacity:0.9;font-weight:600;letter-spacing:0.3px;margin-top:4px;border-top:1px dashed rgba(92,74,21,0.3);padding-top:6px;">📚 Sahih Bukhari • Hadith #${hadithNum}</div>`;
-  
-  el.innerHTML = html;
+  const slot = document.getElementById('hadith-slot');
+  if (!slot || !dailyHadith) return;
+  const clean = t => esc((t || '').replace(/\s+/g, ' ').trim());
+  slot.innerHTML = `
+    <button class="card hadith-card ${hadithOpen ? 'open' : ''}" onclick="toggleHadith()" aria-expanded="${hadithOpen}">
+      <h3 class="card-title">${icon('scroll')} Hadith of the day</h3>
+      <div class="hadith-ur" lang="ur">${clean(dailyHadith.ur)}</div>
+      <div class="hadith-en">${clean(dailyHadith.en)}</div>
+      <div class="hadith-foot"><span>Sahih Bukhari ${esc(dailyHadith.n)}</span><span class="hadith-more">${hadithOpen ? 'Show less' : 'Read full'} ${icon('down', 18)}</span></div>
+    </button>`;
+}
+
+function toggleHadith() {
+  hadithOpen = !hadithOpen;
+  displayDailyHadith();
 }
 
 // ============ AZAN NOTIFICATION (Toggle Function) ============
 let azanEnabled = false;
 let azanCheckInterval = null;
 
-function toggleAzan() {
-  if (!('Notification' in window)) {
-    alert('इस browser में notifications support नहीं हैं');
-    return;
-  }
-  
-  azanEnabled = !azanEnabled;
-  localStorage.setItem('azanEnabled', azanEnabled);
-  
+function paintAzanSwitch() {
   const btn = document.getElementById('azan-toggle');
-  if (btn) {
-    btn.textContent = azanEnabled ? '🔔 Azan ON' : '🔕 Azan OFF';
-    btn.style.background = azanEnabled ? 'var(--primary)' : 'var(--border)';
-    btn.style.color = azanEnabled ? 'white' : 'var(--text)';
-  }
-  
+  if (btn) btn.setAttribute('aria-checked', azanEnabled);
+}
+
+async function toggleAzan() {
   if (azanEnabled) {
-    Notification.requestPermission().then(perm => {
-      if (perm === 'granted') {
-        startAzanChecker();
-        new Notification('🕌 Azan Enabled', {
-          body: 'हर नमाज़ के वक़्त Azan sound + notification मिलेगा',
-          icon: 'icons/icon-192.png'
-        });
-      } else {
-        azanEnabled = false;
-        localStorage.setItem('azanEnabled', 'false');
-        alert('Notification permission denied');
-        if (btn) {
-          btn.textContent = '🔕 Azan OFF';
-          btn.style.background = 'var(--border)';
-          btn.style.color = 'var(--text)';
-        }
-      }
-    });
-  } else {
+    azanEnabled = false;
     if (azanCheckInterval) clearInterval(azanCheckInterval);
+  } else {
+    if (!('Notification' in window)) { notify('This browser does not support notifications'); return; }
+    let perm = 'denied';
+    try { perm = await Notification.requestPermission(); } catch (e) {}
+    if (perm !== 'granted') { notify('Allow notifications in your browser settings to turn on Azan'); return; }
+    azanEnabled = true;
+    startAzanChecker();
+    notify('Azan is on');
   }
+  localStorage.setItem('azanEnabled', azanEnabled);
+  paintAzanSwitch();
 }
 
 function startAzanChecker() {
@@ -332,7 +291,6 @@ async function checkAzanTime() {
   const savedTimes = JSON.parse(localStorage.getItem('prayerTimes') || '{}');
   const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
   const prayerNames = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
-  const prayerIcons = { fajr: '🌅', dhuhr: '🌤️', asr: '🌇', maghrib: '🌆', isha: '🌙' };
   
   for (const p of prayers) {
     if (savedTimes[p] === currentTime) {
@@ -347,7 +305,7 @@ async function checkAzanTime() {
       
       if (Notification.permission === 'granted') {
         try {
-          new Notification(`${prayerIcons[p]} ${prayerNames[p]}`, {
+          new Notification(prayerNames[p], {
             body: `It's time for ${prayerNames[p]} prayer`,
             icon: 'icons/icon-192.png',
             badge: 'icons/icon-192.png',
@@ -387,12 +345,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Restore Azan state
   if (localStorage.getItem('azanEnabled') === 'true') {
     azanEnabled = true;
-    const btn = document.getElementById('azan-toggle');
-    if (btn) {
-      btn.textContent = '🔔 Azan ON';
-      btn.style.background = 'var(--primary)';
-      btn.style.color = 'white';
-    }
     startAzanChecker();
   }
   

@@ -1,4 +1,4 @@
-﻿let tasbeehCount=parseInt(localStorage.getItem('tasbeehCount')||'0');
+let tasbeehCount=parseInt(localStorage.getItem('tasbeehCount')||'0');
 let tasbeehTarget=parseInt(localStorage.getItem('tasbeehTarget')||'33');
 let tasbeehTotal=parseInt(localStorage.getItem('tasbeehTotal')||'0');
 function incrementTasbeeh(){
@@ -9,9 +9,10 @@ if(navigator.vibrate)navigator.vibrate(30);
 updateTasbeehDisplay();
 }
 function resetTasbeeh(){
-if(!confirm('Reset current count?'))return;
+askConfirm('Reset count?','The current count goes back to 0. Your total stays.','Reset',()=>{
 tasbeehCount=0;localStorage.setItem('tasbeehCount',0);
 updateTasbeehDisplay();
+});
 }
 function setTasbeehTarget(n){
 tasbeehTarget=n;tasbeehCount=0;
@@ -26,33 +27,30 @@ const g=document.getElementById('tasbeeh-target');
 if(c)c.textContent=tasbeehCount;
 if(t)t.textContent=tasbeehTotal;
 if(g)g.textContent=tasbeehTarget;
+paintBeads();
+}
+// 33 beads fill up as the count moves towards the target
+function paintBeads(){
+const done=tasbeehCount===0?0:((tasbeehCount-1)%tasbeehTarget+1)/tasbeehTarget;
+document.querySelectorAll('.bead').forEach((b,i)=>b.classList.toggle('on',i<Math.floor(done*33+1e-9)));
 }
 function renderTasbeeh(){
-const html=`
+const beads=Array.from({length:33},(_,i)=>{const a=(i+.5)/33*2*Math.PI-Math.PI/2;return `<circle class="bead" cx="${(150+134*Math.cos(a)).toFixed(1)}" cy="${(150+134*Math.sin(a)).toFixed(1)}" r="10.500"/>`;}).join('');
+document.getElementById('tasbeeh').innerHTML=`
 <div class="card">
-<div class="card-title"><span class="card-title-icon">📿</span> Tasbeeh Counter</div>
-<div class="tasbeeh-container">
-<button class="tasbeeh-circle" onclick="incrementTasbeeh()">
-<div class="tasbeeh-count" id="tasbeeh-count">${tasbeehCount}</div>
-<div class="tasbeeh-label">Tap to Count</div>
+<button class="tasbeeh-circle" onclick="incrementTasbeeh()" aria-label="Count one">
+<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="134" fill="none" stroke="var(--accent)" stroke-width="1.500"/>${beads}</svg>
+<span class="orb"><span class="tasbeeh-count" id="tasbeeh-count">${tasbeehCount}</span><span class="tasbeeh-label">Tap to count</span></span>
 </button>
 <div class="tasbeeh-controls">
-<button class="tasbeeh-btn" onclick="resetTasbeeh()">🔄 Reset</button>
-</div>
-<div class="tasbeeh-presets">
-<button class="preset-chip" onclick="setTasbeehTarget(33)">33</button>
-<button class="preset-chip" onclick="setTasbeehTarget(66)">66</button>
-<button class="preset-chip" onclick="setTasbeehTarget(99)">99</button>
-<button class="preset-chip" onclick="setTasbeehTarget(100)">100</button>
+${[33,66,99,100].map(n=>`<button class="maslak-btn ${n===tasbeehTarget?'active':''}" onclick="setTasbeehTarget(${n})">${n}</button>`).join('')}
+<button class="icon-btn" onclick="resetTasbeeh()" aria-label="Reset count">${icon('refresh',20)}</button>
 </div>
 </div>
-</div>
-<div class="card">
-<div class="card-title"><span class="card-title-icon">📊</span> Stats</div>
-<div class="namaz-row"><span>Total Count</span><strong class="namaz-time" id="tasbeeh-total">${tasbeehTotal}</strong></div>
-<div class="namaz-row"><span>Current Target</span><strong class="namaz-time" id="tasbeeh-target">${tasbeehTarget}</strong></div>
-</div>
-`;
-document.getElementById('tasbeeh').innerHTML=html;
+<div class="card stats">
+<div><strong id="tasbeeh-total">${tasbeehTotal}</strong><span class="muted">Total count</span></div>
+<div><strong id="tasbeeh-target">${tasbeehTarget}</strong><span class="muted">Current target</span></div>
+</div>`;
+paintBeads();
 }
 function initTasbeeh(){renderTasbeeh();}

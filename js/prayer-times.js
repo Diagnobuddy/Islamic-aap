@@ -1,4 +1,4 @@
-﻿// ============ NAMAZ TIMES WITH MASLAK SUPPORT ============
+// ============ NAMAZ TIMES WITH MASLAK SUPPORT ============
 
 const MASLAK_METHODS = {
   hanafi:  { name: 'Hanafi',        method: 'Karachi',  asrFactor: 2 },
@@ -8,7 +8,7 @@ const MASLAK_METHODS = {
   shia:    { name: 'Shia (Jafari)',  method: 'Tehran',   asrFactor: 1 }
 };
 
-let userCoords = { lat: 28.6139, lng: 77.2090 };
+let userCoords = JSON.parse(localStorage.getItem('userCoords') || 'null') || { lat: 28.6139, lng: 77.2090 };
 let userMaslak = localStorage.getItem('maslak') || 'hanafi';
 
 // ---------- Location ----------
@@ -18,6 +18,7 @@ function getUserLocation() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        localStorage.setItem('userCoords', JSON.stringify(userCoords));
         updateCityName();
         resolve(userCoords);
       },
@@ -109,49 +110,44 @@ function findCurrentNext(times) {
     if (now >= t) { current = key; } else { next = key; break; }
   }
   if (!next) next = 'fajr';
+  if (!current) current = 'isha'; // after midnight, until Fajr
   return { current, next };
 }
 
 // ---------- Countdown ----------
 let countdownInterval = null;
+const DAY = 24 * 60 * 60 * 1000;
+const NAMAZ_NAMES = { fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
 
 function startCountdown(nextKey, times) {
   if (countdownInterval) clearInterval(countdownInterval);
   const el = document.getElementById('countdown-value');
-  const sub = document.getElementById('countdown-sub');
-  const label = document.getElementById('countdown-label');
   if (!el) return;
-  
-  const icons = { fajr:'🌅', sunrise:'☀️', dhuhr:'🌤️', asr:'🌇', maghrib:'🌆', isha:'🌙' };
-  const names = { fajr:'Fajr', sunrise:'Sunrise', dhuhr:'Dhuhr', asr:'Asr', maghrib:'Maghrib', isha:'Isha' };
-  
   let target = times[nextKey];
-  if (target && target < new Date()) {
-    target = new Date(target.getTime() + 24 * 60 * 60 * 1000);
-  }
-  
+  if (target < new Date()) target = new Date(target.getTime() + DAY);
+
   function update() {
     const diff = target - new Date();
     if (diff <= 0) { renderPrayerTimes(); return; }
-    const h = Math.floor(diff / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    el.textContent = `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+    const p = n => String(Math.floor(n)).padStart(2, '0');
+    el.textContent = `${p(diff / 3600000)}:${p(diff % 3600000 / 60000)}:${p(diff % 60000 / 1000)}`;
   }
-  
-  if (label) label.textContent = `Time until ${names[nextKey]}`;
-  if (sub) sub.textContent = `${icons[nextKey]} ${names[nextKey]} at ${formatTime(times[nextKey])}`;
-  update();
   countdownInterval = setInterval(update, 1000);
+  update();
+}
+
+// Where the sun (day) or moon (night) stands on its arc, 0 to 1
+function skyPosition(times) {
+  const now = Date.now(), rise = +times.sunrise, set = +times.maghrib;
+  if (now >= rise && now < set) return (now - rise) / (set - rise);
+  return now >= set ? (now - set) / (rise + DAY - set) : (now - set + DAY) / (rise - set + DAY);
 }
 
 // ---------- Render ----------
-async function renderPrayerTimes() {
-  await getUserLocation();
+function renderPrayerTimes() {
   const times = calculatePrayerTimes();
-  const config = MASLAK_METHODS[userMaslak];
   const { current, next } = findCurrentNext(times);
-  
+
   // Save times for Azan checker
   localStorage.setItem('prayerTimes', JSON.stringify({
     fajr: formatTime24(times.fajr),
@@ -160,81 +156,49 @@ async function renderPrayerTimes() {
     maghrib: formatTime24(times.maghrib),
     isha: formatTime24(times.isha)
   }));
-  
-  const namazList = [
-    { key: 'fajr',    label: 'Fajr',    icon: '🌅' },
-    { key: 'sunrise', label: 'Sunrise', icon: '☀️' },
-    { key: 'dhuhr',   label: 'Dhuhr',   icon: '🌤️' },
-    { key: 'asr',     label: 'Asr',     icon: '🌇' },
-    { key: 'maghrib', label: 'Maghrib', icon: '🌆' },
-    { key: 'isha',    label: 'Isha',    icon: '🌙' }
-  ];
-  
-  const maslakButtons = Object.keys(MASLAK_METHODS).map(key => `
-    <button class="maslak-btn ${key === userMaslak ? 'active' : ''}" onclick="setMaslak('${key}')">
-      ${MASLAK_METHODS[key].name}
-    </button>
-  `).join('');
-  
-  const namazRows = namazList.map(n => {
-    const isCurrent = n.key === current;
-    const isPassed = times[n.key] && times[n.key] < new Date() && !isCurrent;
-    const cls = isCurrent ? 'current' : (isPassed ? 'passed' : '');
-    return `
-      <div class="namaz-row ${cls}">
-        <div class="namaz-left">
-          <span class="namaz-icon">${n.icon}</span>
-          <div>
-            <div class="namaz-name">${n.label}</div>
-            ${isCurrent ? '<div class="namaz-name-small">Now</div>' : ''}
-          </div>
-        </div>
-        <span class="namaz-time">${formatTime(times[n.key])}</span>
-      </div>
-    `;
+
+  const rows = Object.keys(NAMAZ_NAMES).map(key => {
+    const isCurrent = key === current;
+    const cls = isCurrent ? 'current' : (times[key] < new Date() ? 'passed' : '');
+    return `<div class="namaz-row ${cls}">${icon(key)}
+      <span class="namaz-name">${NAMAZ_NAMES[key]}${isCurrent && key !== 'sunrise' ? '<span class="now">Now</span>' : ''}</span>
+      <span class="namaz-time">${formatTime(times[key])}</span></div>`;
   }).join('');
-  
-  // Check azan state
-  const azanOn = localStorage.getItem('azanEnabled') === 'true';
-  
-  const html = `
-    <div class="countdown-card">
-      <div class="countdown-label" id="countdown-label">Loading...</div>
-      <div class="countdown-value" id="countdown-value">--:--:--</div>
-      <div class="countdown-sub" id="countdown-sub"></div>
+
+  const maslaks = Object.keys(MASLAK_METHODS).map(key =>
+    `<button class="maslak-btn ${key === userMaslak ? 'active' : ''}" onclick="setMaslak('${key}')">${MASLAK_METHODS[key].name}</button>`).join('');
+
+  document.getElementById('namaz').innerHTML = `
+    <div class="hero">
+      <div id="hero-sky">${heroScene(current, skyPosition(times))}</div>
+      <div class="hero-text">
+        <h2 class="hero-next">${NAMAZ_NAMES[next]}</h2>
+        <div class="hero-at">at ${formatTime(times[next])}, in</div>
+        <div class="hero-count" id="countdown-value">--:--:--</div>
+      </div>
     </div>
-    
+    <div class="card namaz-list">${rows}</div>
+    <div id="hadith-slot"></div>
     <div class="card">
-      <div class="card-title"><span class="card-title-icon">🕌</span> Maslak</div>
-      <div class="maslak-list">${maslakButtons}</div>
+      <h3 class="card-title">${icon('masjid')} Maslak</h3>
+      <div class="chips">${maslaks}</div>
     </div>
-    
     <div class="card">
-      <div class="card-title"><span class="card-title-icon">⏰</span> ${config.name} Timings</div>
-      <div class="namaz-list">${namazRows}</div>
-    </div>
-    
-    <div class="card">
-      <div class="card-title"><span class="card-title-icon">📍</span> Location</div>
-      <p style="font-size:0.85rem;color:var(--text-muted);">Lat: ${userCoords.lat.toFixed(4)}, Lng: ${userCoords.lng.toFixed(4)}</p>
-      <button class="location-btn" onclick="renderPrayerTimes()">🔄 Refresh</button>
-    </div>
-    
-    <div class="card">
-      <div class="card-title"><span class="card-title-icon">🔔</span> Azan Notification</div>
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:10px;">
-        Get Azan sound and notification at every prayer time
-      </p>
-      <button id="azan-toggle" onclick="toggleAzan()" style="width:100%;padding:12px;border:none;border-radius:10px;cursor:pointer;font-family:inherit;font-size:0.95rem;font-weight:500;background:${azanOn ? 'var(--primary)' : 'var(--border)'};color:${azanOn ? 'white' : 'var(--text)'};">
-        ${azanOn ? '🔔 Azan ON' : '🔕 Azan OFF'}
-      </button>
-    </div>
-  `;
-  
-  document.getElementById('namaz').innerHTML = html;
+      <div class="setting">${icon('bell')}<div><b>Azan</b><p>Sound and notification at every namaz, while the app is open</p></div>
+        <button class="switch" id="azan-toggle" role="switch" aria-checked="${azanEnabled}" aria-label="Azan" onclick="toggleAzan()"></button></div>
+      <div class="setting">${icon('pin')}<div><b>Location</b><p>${userCoords.lat.toFixed(4)}, ${userCoords.lng.toFixed(4)}</p></div>
+        <button class="icon-btn" onclick="refreshLocation()" aria-label="Refresh location">${icon('refresh', 20)}</button></div>
+    </div>`;
+  displayDailyHadith();
   startCountdown(next, times);
+}
+
+async function refreshLocation() {
+  await getUserLocation();
+  renderPrayerTimes();
 }
 
 function initPrayerTimes() {
   renderPrayerTimes();
+  refreshLocation();
 }
