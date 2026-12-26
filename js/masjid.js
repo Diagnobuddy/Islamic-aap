@@ -1,6 +1,7 @@
 // ============ NEARBY MASJID MODULE (Google map + Google Places) ============
 
 let masjidView = null;      // { setUser, clear, add, focus } for the map on screen
+let masjidPlaces = null;    // last search result
 let masjidUserLat = null;
 let masjidUserLng = null;
 const DELHI = { lat: 28.6139, lng: 77.2090 };
@@ -35,7 +36,9 @@ function popupHtml(m) {
 async function googleView(center) {
   const { Map, InfoWindow } = await google.maps.importLibrary('maps');
   const { Marker } = await google.maps.importLibrary('marker');
-  const map = new Map(document.getElementById('masjid-map'), {
+  const box = document.getElementById('masjid-map');
+  watchGoogleMap(box);
+  const map = new Map(box, {
     center, zoom: 14, mapTypeControl: false, streetViewControl: false, gestureHandling: 'greedy',
     colorScheme: document.body.classList.contains('dark-mode') ? 'DARK' : 'LIGHT'
   });
@@ -58,6 +61,20 @@ async function googleView(center) {
     },
     focus(marker, m) { map.panTo(m.pos); map.setZoom(17); info.setContent(popupHtml(m)); info.open({ map, anchor: marker }); }
   };
+}
+
+// Google draws a dark map with an error box when billing or the account is not active.
+// Keep the map hidden until it is known to be good; on that error use the backup map.
+function watchGoogleMap(box) {
+  box.style.opacity = 0;
+  const show = setTimeout(() => { box.style.opacity = 1; }, 2500);
+  const watcher = new MutationObserver(() => {
+    if (!box.querySelector('a[href*="g.co/dev/maps"], .gm-err-container')) return;
+    watcher.disconnect();
+    clearTimeout(show);
+    useBackupMap().catch(e => masjidStatus(e.message));
+  });
+  watcher.observe(box, { childList: true, subtree: true });
 }
 
 // ---------- Backup map (OpenStreetMap), only if the Google map cannot open ----------
@@ -104,7 +121,10 @@ async function backupView(center) {
 async function useBackupMap() {
   const pos = masjidUserLat ? { lat: masjidUserLat, lng: masjidUserLng } : DELHI;
   masjidView = await backupView(pos);
-  if (masjidUserLat) masjidView.setUser(pos);
+  if (masjidUserLat) {
+    masjidView.setUser(pos);
+    if (masjidPlaces) displayMasjids(masjidPlaces, masjidUserLat, masjidUserLng);
+  }
 }
 
 // Google calls this when it refuses the API key
@@ -158,6 +178,7 @@ async function fetchNearbyMasjids(lat, lng) {
       maxResultCount: 20,
       rankPreference: 'DISTANCE'
     });
+    masjidPlaces = places;
     displayMasjids(places, lat, lng);
   } catch (e) {
     console.error('Google Places error:', e);

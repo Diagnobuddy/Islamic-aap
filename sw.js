@@ -1,6 +1,6 @@
 // ============ SERVICE WORKER for Faizan e Sunnat PWA ============
 
-const CACHE_NAME = 'faizan-sunnat-v13';
+const CACHE_NAME = 'faizan-sunnat-v14';
 const URLS_TO_CACHE = [
   './',
   './index.html',
