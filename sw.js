@@ -1,6 +1,6 @@
 // ============ SERVICE WORKER for Faizan e Sunnat PWA ============
 
-const CACHE_NAME = 'faizan-sunnat-v11';
+const CACHE_NAME = 'faizan-sunnat-v12';
 const URLS_TO_CACHE = [
   './',
   './index.html',
@@ -26,7 +26,8 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
       console.log('[SW] Caching app shell');
-      return cache.addAll(URLS_TO_CACHE).catch(err => {
+      // 'reload' skips the browser's own cache, so an update never stores old files
+      return cache.addAll(URLS_TO_CACHE.map(u => new Request(u, { cache: 'reload' }))).catch(err => {
         console.warn('[SW] Some files failed to cache:', err);
       });
     }).then(() => self.skipWaiting())
@@ -48,7 +49,7 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Fetch - Cache first, then network
+// Fetch - app files: network first, so updates show at once. Data, icons, sound: cache first.
 self.addEventListener('fetch', event => {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return;
@@ -65,6 +66,12 @@ if (url.includes('googleapis.com') ||
   return;
 }
   
+  const u = new URL(url);
+  if (u.origin === location.origin && (event.request.mode === 'navigate' || /\.(js|css|html)$/.test(u.pathname))) {
+    event.respondWith(networkFirst(event.request));
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(response => {
       if (response) return response;
@@ -87,6 +94,20 @@ if (url.includes('googleapis.com') ||
     })
   );
 });
+
+// Newest file from the network; the saved copy if offline or slower than 4 seconds
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const fresh = fetch(request.url, { cache: 'no-cache' }).then(res => {
+    if (res.ok) cache.put(request, res.clone()).catch(() => {});
+    return res;
+  });
+  const saved = await cache.match(request) || (request.mode === 'navigate' ? await cache.match('./index.html') : null);
+  if (!saved) return fresh;
+  fresh.catch(() => {});
+  const slow = new Promise(resolve => setTimeout(() => resolve(saved), 4000));
+  return Promise.race([fresh.then(res => res.ok ? res : saved, () => saved), slow]);
+}
 
 // Message handler for skip waiting
 self.addEventListener('message', event => {
