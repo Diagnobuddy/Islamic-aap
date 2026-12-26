@@ -177,12 +177,12 @@ function renderPrayerTimes() {
         <div class="hero-count" id="countdown-value">--:--:--</div>
       </div>
     </div>
-    <div class="card namaz-list">${rows}</div>
-    <div id="hadith-slot"></div>
     <div class="card">
       <h3 class="card-title">${icon('masjid')} Maslak</h3>
       <div class="chips">${maslaks}</div>
     </div>
+    <div class="card namaz-list">${rows}</div>
+    <div id="hadith-slot"></div>
     <div class="card">
       <div class="setting">${icon('bell')}<div><b>Azan</b><p>Sound and notification at every namaz, while the app is open</p></div>
         <button class="switch" id="azan-toggle" role="switch" aria-checked="${azanEnabled}" aria-label="Azan" onclick="toggleAzan()"></button></div>
