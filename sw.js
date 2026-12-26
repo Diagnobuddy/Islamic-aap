@@ -1,6 +1,6 @@
 // ============ SERVICE WORKER for Faizan e Sunnat PWA ============
 
-const CACHE_NAME = 'faizan-sunnat-v12';
+const CACHE_NAME = 'faizan-sunnat-v13';
 const URLS_TO_CACHE = [
   './',
   './index.html',
@@ -57,6 +57,7 @@ self.addEventListener('fetch', event => {
   // Skip Google APIs and external
   const url = event.request.url;
 if (url.includes('googleapis.com') || 
+    url.includes('gstatic.com') || url.includes('google.com') ||
     url.includes('overpass-api.de') ||
     url.includes('nominatim') ||
     url.includes('aladhan.com') ||

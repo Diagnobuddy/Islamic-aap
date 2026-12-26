@@ -142,6 +142,10 @@ body.dark-mode .danger { color: #ff9d94; }
 .masjid-item b { font-weight: 600; display: block; }
 .masjid-item p { font-size: 14px; color: var(--text-muted); }
 
+/* Google popup is always white, so its text stays dark in dark mode */
+.map-popup { color: #14241d; font-size: 14px; line-height: 1.5; }
+.map-popup a { color: #86620f; font-weight: 600; }
+
 /* ============ TASBEEH ============ */
 .tasbeeh-circle { position: relative; display: block; width: min(320px, 82vw); aspect-ratio: 1; margin: 6px auto 14px; user-select: none; -webkit-user-select: none; }
 .tasbeeh-circle svg { width: 100%; height: 100%; display: block; }
